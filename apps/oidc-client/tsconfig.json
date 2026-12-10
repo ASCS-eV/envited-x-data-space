@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "exclude": ["packages"],
-  "compilerOptions": {
-    "module": "esnext",
-    "moduleResolution": "node",
-    "jsx": "react-jsx"
-  }
-}

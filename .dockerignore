@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/tmp
+.git
+.nx
+.claude
+coverage
+**/.env
+**/.env.*
+!**/.env.example
+.tanstack

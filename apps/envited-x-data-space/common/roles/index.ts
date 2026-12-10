@@ -1,1 +1,0 @@
-export { assignSingleRole } from './roles'

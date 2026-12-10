@@ -1,0 +1,98 @@
+{
+  "name": "@envited-x-data-space/envited-x-api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@envited-x-data-space/auth-api": "0.0.1",
+    "@envited-x-data-space/db": "0.0.1",
+    "@hono/node-server": "^1.19.14",
+    "@hono/zod-openapi": "^1.3.0",
+    "@zazuko/env-node": "^3.0.0",
+    "@zip.js/zip.js": "^2.7.60",
+    "drizzle-orm": "^0.45.2",
+    "hono": "^4.12.14",
+    "jose": "^6.2.2",
+    "jsonld": "^9.0.0",
+    "n3": "^1.26.0",
+    "openid-client": "^6.8.3",
+    "pg": "^8.20.0",
+    "ramda": "^0.31.3",
+    "rdf-validate-shacl": "^0.6.5",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/jsonld": "^1.5.15",
+    "@types/n3": "^1.26.1",
+    "@types/pg": "^8.20.0",
+    "@types/ramda": "^0.31.1",
+    "drizzle-kit": "^0.31.10",
+    "tsx": "^4.21.0"
+  },
+  "nx": {
+    "name": "envited-x-api",
+    "targets": {
+      "build": {
+        "executor": "nx:run-commands",
+        "outputs": [
+          "{workspaceRoot}/apps/envited-x-api/dist"
+        ],
+        "options": {
+          "cwd": "apps/envited-x-api",
+          "command": "node build.mjs"
+        }
+      },
+      "test": {
+        "executor": "@nx/jest:jest",
+        "outputs": [
+          "{workspaceRoot}/coverage/apps/envited-x-api"
+        ],
+        "options": {
+          "jestConfig": "apps/envited-x-api/jest.config.ts"
+        }
+      },
+      "test:integration": {
+        "executor": "@nx/jest:jest",
+        "cache": false,
+        "options": {
+          "jestConfig": "apps/envited-x-api/jest.integration.config.ts",
+          "runInBand": true,
+          "testTimeout": 120000
+        }
+      },
+      "serve": {
+        "executor": "nx:run-commands",
+        "continuous": true,
+        "options": {
+          "cwd": "apps/envited-x-api",
+          "command": "dotenv -e .env -- tsx watch --conditions=@envited-x-data-space/source src/main.ts"
+        }
+      },
+      "db:generate": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "apps/envited-x-api",
+          "commands": [
+            "drizzle-kit generate"
+          ]
+        }
+      },
+      "db:migrate": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "apps/envited-x-api",
+          "commands": [
+            "dotenv -e .env tsx src/common/database/migrate.ts"
+          ]
+        }
+      },
+      "fuseki:resync": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "apps/envited-x-api",
+          "command": "dotenv -e .env -- tsx --conditions=@envited-x-data-space/source src/modules/fuseki/resync.ts"
+        }
+      }
+    }
+  }
+}

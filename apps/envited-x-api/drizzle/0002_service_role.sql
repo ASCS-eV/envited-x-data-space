@@ -1,0 +1,1 @@
+ALTER TABLE "user" RENAME COLUMN "org_role" TO "service_role";

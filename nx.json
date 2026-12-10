@@ -28,10 +28,6 @@
         }
       }
     },
-    "build-storybook": {
-      "cache": true,
-      "inputs": ["default", "^production", "{projectRoot}/.storybook/**/*", "{projectRoot}/tsconfig.storybook.json"]
-    },
     "@nx/esbuild:esbuild": {
       "cache": true,
       "dependsOn": ["^build"],
@@ -73,8 +69,7 @@
       "application": {
         "style": "css",
         "linter": "eslint",
-        "bundler": "webpack",
-        "babel": true
+        "bundler": "vite"
       },
       "component": {
         "style": "css"
@@ -83,19 +78,6 @@
         "style": "css",
         "linter": "eslint",
         "unitTestRunner": "jest"
-      }
-    },
-    "@nx/next": {
-      "application": {
-        "style": "css",
-        "linter": "eslint"
-      }
-    }
-  },
-  "tasksRunnerOptions": {
-    "default": {
-      "options": {
-        "cacheableOperations": ["build-storybook"]
       }
     }
   },
@@ -108,5 +90,7 @@
     }
   ],
   "useInferencePlugins": false,
-  "useLegacyCache": true
+  "useLegacyCache": true,
+  "analytics": false,
+  "defaultBase": "develop"
 }

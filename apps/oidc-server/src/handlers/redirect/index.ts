@@ -1,1 +1,0 @@
-export { getRedirect } from './getRedirect'

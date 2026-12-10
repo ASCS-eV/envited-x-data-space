@@ -1,0 +1,40 @@
+{
+  "name": "@envited-x-data-space/auth-api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@envited-x-data-space/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
+  "dependencies": {
+    "jose": "^6.2.2",
+    "openid-client": "^6.8.3",
+    "zod": "^4.3.6"
+  },
+  "nx": {
+    "targets": {
+      "test": {
+        "executor": "@nx/jest:jest",
+        "outputs": [
+          "{workspaceRoot}/coverage/libs/auth-api"
+        ],
+        "options": {
+          "jestConfig": "libs/auth-api/jest.config.ts"
+        }
+      }
+    }
+  }
+}

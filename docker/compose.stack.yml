@@ -1,0 +1,125 @@
+# The whole ENVITED-X stack as one compose project, envited-x-${ENV}: web, api, a one-shot
+# migrate, Postgres, Fuseki and Garage (S3). Images are ${REGISTRY}/envited-x-web and
+# ${REGISTRY}/envited-x-api at ${IMAGE_TAG}. Settings come from the .env file beside this
+# file (see .env.stack.example). No service publishes a host port: `web` joins the external
+# `edge` network under the alias envited-x-${ENV}, and the front proxy on that network routes
+# PUBLIC_HOST to it on port 80.
+name: envited-x-${ENV:?set ENV}
+
+x-api: &api
+  image: ${REGISTRY:?set REGISTRY}/envited-x-api:${IMAGE_TAG:?set IMAGE_TAG}
+  env_file: .env
+  environment:
+    NODE_ENV: production
+    DATABASE_URL: postgres://${POSTGRES_USER:-envited}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-envited_x}
+    FUSEKI_URL: http://fuseki:3030
+    S3_ENDPOINT: http://garage:3900
+    S3_REGION: garage
+    # one hostname drives every public URL
+    FRONTEND_URL: https://${PUBLIC_HOST:?set PUBLIC_HOST}
+    OIDC_REDIRECT_URI: https://${PUBLIC_HOST}/api/auth/callback
+
+services:
+  web:
+    image: ${REGISTRY}/envited-x-web:${IMAGE_TAG}
+    environment:
+      API_UPSTREAM: api:8788
+    expose:
+      - '80'
+    networks:
+      default: {}
+      edge:
+        aliases:
+          - envited-x-${ENV}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: ${WEB_MEM_LIMIT:-64m}
+
+  api:
+    <<: *api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      fuseki:
+        condition: service_started
+      garage:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8788/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    mem_limit: ${API_MEM_LIMIT:-512m}
+
+  # one-shot: applies drizzle migrations, then exits (api waits for it)
+  migrate:
+    <<: *api
+    command: ['node', 'dist/migrate.mjs']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    mem_limit: 256m
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-envited_x}
+      POSTGRES_USER: ${POSTGRES_USER:-envited}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: ${POSTGRES_MEM_LIMIT:-256m}
+
+  fuseki:
+    image: stain/jena-fuseki
+    environment:
+      ADMIN_PASSWORD: ${FUSEKI_PASSWORD:?set FUSEKI_PASSWORD}
+      FUSEKI_DATASET_1: ${FUSEKI_DATASET:-envited}
+      JVM_ARGS: ${FUSEKI_JVM_ARGS:--Xmx512m}
+    volumes:
+      - fuseki-data:/fuseki
+    restart: unless-stopped
+    mem_limit: ${FUSEKI_MEM_LIMIT:-768m}
+
+  # S3 for this stack only (single node, never reachable outside the project network).
+  # The two secrets from .env override the dev values in garage.toml. garage/bootstrap.sh
+  # creates the bucket and the access key that S3_ACCESS_KEY / S3_SECRET_KEY in .env carry.
+  garage:
+    image: dxflrs/garage:v2.1.0
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?set GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?set GARAGE_ADMIN_TOKEN}
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    restart: unless-stopped
+    mem_limit: ${GARAGE_MEM_LIMIT:-256m}
+
+volumes:
+  postgres-data:
+  fuseki-data:
+  garage-meta:
+  garage-data:
+
+networks:
+  default: {}
+  # owned by the front proxy stack on the host (`docker network create --attachable edge`)
+  edge:
+    external: true
+    name: edge

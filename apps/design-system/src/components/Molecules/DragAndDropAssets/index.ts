@@ -1,1 +1,0 @@
-export { DragAndDropAssetsField } from './DragAndDropAssetsField'

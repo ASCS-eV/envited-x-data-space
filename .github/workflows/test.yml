@@ -1,4 +1,4 @@
-name: Unit test workflow
+name: Test workflow
 on:
   push:
     branches:
@@ -9,19 +9,81 @@ concurrency:
   group: merge-${{ github.ref }}
 
 permissions:
-  id-token: write # This is required for requesting the JWT
-  contents: read # This is required for actions/checkout
+  contents: read
+
+env:
+  HUSKY: 0
+  NX_NO_CLOUD: true
 
 jobs:
   TestApp:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 18
-      - name: Git clone the repository
-        uses: actions/checkout@v3
-      - name: Test app
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Lint + unit tests
+        run: npx nx run-many -t lint test
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/envited_x_test
+      S3_ENDPOINT: http://localhost:3900
+      S3_REGION: garage
+      S3_BUCKET: assets
+      FUSEKI_URL: http://localhost:3030
+      FUSEKI_DATASET: envited
+      FUSEKI_USER: admin
+      FUSEKI_PASSWORD: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Data plane (Garage + Fuseki)
+        shell: bash
         run: |
-          npm ci --legacy-peer-deps
-          npx nx run-many -t test --exclude ory-hydra
+          docker compose -f docker/dev-compose.yml up -d
+          ./docker/garage/bootstrap.sh > "$RUNNER_TEMP/garage.env"
+          grep -E '^S3_(ACCESS|SECRET)_KEY=' "$RUNNER_TEMP/garage.env" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do curl -sf -o /dev/null 'http://localhost:3030/$/ping' && exit 0; sleep 2; done
+          echo "Fuseki not ready"; exit 1
+      - name: Integration tests
+        run: npx nx run envited-x-api:test:integration
+      - name: Data plane logs
+        if: failure()
+        run: docker compose -f docker/dev-compose.yml logs
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npx nx run-many -t build
+      - name: API image
+        run: docker build -f apps/envited-x-api/Dockerfile -t envited-x-api:ci .
+      - name: Web image
+        run: docker build -f apps/envited-x-web/Dockerfile -t envited-x-web:ci .

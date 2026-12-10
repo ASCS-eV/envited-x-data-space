@@ -1,1 +1,0 @@
-export { validateJSONFile } from './json'

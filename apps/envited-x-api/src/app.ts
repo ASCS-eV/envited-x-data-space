@@ -4,6 +4,7 @@ import { cors } from 'hono/cors'
 import { prettyJSON } from 'hono/pretty-json'
 
 import { config } from './common/config'
+import { ownOriginOnly } from './common/middleware/origin'
 import { authRoutes } from './common/routes/auth.routes'
 import { listingsRoutes } from './common/routes/listings.routes'
 import { profileRoutes } from './common/routes/profile.routes'
@@ -24,6 +25,7 @@ const corsPolicy: MiddlewareHandler = (c, next) => {
 }
 
 app.use('*', corsPolicy)
+app.use('*', ownOriginOnly(config.frontendUrl))
 app.use(prettyJSON({ space: 2 }))
 
 app.get('/', c => c.text('envited-x-api is running'))

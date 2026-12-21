@@ -81,7 +81,7 @@
         ],
         "options": {
           "cwd": "apps/envited-x-web",
-          "command": "tsc --noEmit -p tsconfig.app.json"
+          "command": "node scripts/generate-route-tree.mjs && tsc --noEmit -p tsconfig.app.json"
         }
       }
     }

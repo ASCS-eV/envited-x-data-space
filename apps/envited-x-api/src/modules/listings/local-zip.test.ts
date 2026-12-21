@@ -62,7 +62,8 @@ describe('local zip spooling', () => {
     const boundary = 'xBOUNDARYx'
     const enc = new TextEncoder()
     const body = new ReadableStream<Uint8Array>({
-      start: c => c.enqueue(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.zip"\r\n\r\n`)),
+      start: c =>
+        c.enqueue(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.zip"\r\n\r\n`)),
       pull: c => {
         sent += chunk.byteLength
         if (sent > 64 * 1024 * 1024) c.close()

@@ -36,5 +36,22 @@ export const SCHEMA: Record<string, string> = {
 /** @context prefixes without validatable shapes. */
 export const IGNORED_SCHEMAS = ['openlabel', 'rdf', 'sh', 'skos', 'xsd']
 
-/** Cross-cutting vocabularies: they may validate nested nodes but cannot type a domain-metadata root. */
-export const GENERIC_SCHEMAS = ['envited-x', 'general', 'gx', 'manifest']
+
+/**
+ * The class that must type a domain-metadata root, per domain vocabulary. Deriving it from every
+ * sh:targetClass would let a leaf class with only optional properties (e.g. scenario:Quantity) stand in
+ * for the whole document. Vocabularies without an entry (georeference, survey) only type nested nodes.
+ */
+export const DOMAIN_ROOT_CLASS: Record<string, string> = {
+  'automotive-simulator': 'AutomotiveSimulator',
+  'environment-model': 'EnvironmentModel',
+  'hdmap': 'HdMap',
+  'leakage-test': 'LeakageTest',
+  'ositrace': 'OSITrace',
+  'scenario': 'Scenario',
+  'service': 'Service',
+  'simulated-sensor': 'SimulatedSensor',
+  'simulation-model': 'SimulationModel',
+  'surface-model': 'SurfaceModel',
+  'vv-report': 'VvReport',
+}

@@ -1,6 +1,6 @@
 import { Archive, fileEntry, readText } from './archive'
 import { MANIFEST_FILE, README_FILE } from './constants'
-import { GENERIC_SCHEMAS, SCHEMA } from './schemas'
+import { DOMAIN_ROOT_CLASS, SCHEMA } from './schemas'
 import { validateDocument } from './shacl'
 import { Manifest, ShaclResult } from './types'
 import { getDomainMetadataPath, getDomainMetadataSchemaKeys, sha256Hex } from './utils'
@@ -29,14 +29,23 @@ export const validateManifestJson = (raw: string) => {
   )
 }
 
-/** Shapes come from the @context prefixes; the root must be typed by a domain (non-generic) vocabulary. */
+const hasLocalName = (iri: string, name: string) => iri.endsWith(`/${name}`) || iri.endsWith(`#${name}`)
+
+/**
+ * Shapes come from the @context prefixes; the root must be typed with the root class of one of the
+ * domain vocabularies named there (DOMAIN_ROOT_CLASS), e.g. scenario:Scenario, not scenario:Quantity.
+ */
 export const validateDomainMetadataJson = (raw: string) => {
   const keys = getDomainMetadataSchemaKeys(contextOf(raw))
-  const domainKeys = keys.filter(key => !GENERIC_SCHEMAS.includes(key))
+  const rootKeys = keys.filter(key => key in DOMAIN_ROOT_CLASS)
+  const rootNames = rootKeys.map(key => DOMAIN_ROOT_CLASS[key])
   return validateDocument(
     raw,
     keys.map(key => SCHEMA[key]),
-    { rootShapeTtls: domainKeys.map(key => SCHEMA[key]) },
+    {
+      rootShapeTtls: rootKeys.map(key => SCHEMA[key]),
+      isRootClass: iri => rootNames.some(name => hasLocalName(iri, name)),
+    },
   )
 }
 

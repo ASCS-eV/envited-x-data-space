@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { fileEntry, readText, withArchive } from './archive'
 import { validateDomainMetadataJson, validateManifestJson } from './resources'
+import { DOMAIN_ROOT_CLASS, SCHEMA } from './schemas'
 import { validateShacl } from './shacl'
 
 const FIXTURES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
@@ -40,6 +41,33 @@ describe('asset metadata validation refuses vacuous passes', () => {
     const doc = await metadata()
     doc['@type'] = 'envited-x:Content'
     expect(await conforms(validateDomainMetadataJson, doc)).toBe(false)
+  })
+
+  it.each([
+    'scenario:Quantity',
+    'scenario:Quality',
+    'scenario:Format',
+    'scenario:Content',
+    'scenario:DataSource',
+    'georeference:LatLonCoordinate',
+  ])('rejects metadata whose root is the leaf class %s', async type => {
+    const { '@context': context } = await metadata()
+    const doc = { '@context': context, '@id': 'urn:x', '@type': type }
+    if (type === 'georeference:LatLonCoordinate') Object.assign(doc, { 'georeference:lat': 1, 'georeference:lon': 2 })
+    const result = await validateDomainMetadataJson(JSON.stringify(doc))
+    expect(result.conforms).toBe(false)
+    expect(JSON.stringify(result.results)).toContain('Root node must be')
+  })
+
+  it('rejects an empty domain root', async () => {
+    const { '@context': context } = await metadata()
+    expect(await conforms(validateDomainMetadataJson, { '@context': context, '@id': 'urn:x', '@type': 'scenario:Scenario' })).toBe(false)
+  })
+
+  it('names a root class every domain vocabulary actually targets', () => {
+    for (const [key, name] of Object.entries(DOMAIN_ROOT_CLASS)) {
+      expect(SCHEMA[key]).toMatch(new RegExp(`sh:targetClass ${key}:${name}\\b`))
+    }
   })
 
   it('rejects a manifest whose root is not a Manifest', async () => {

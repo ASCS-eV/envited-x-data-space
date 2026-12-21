@@ -5,6 +5,7 @@ import app from './app'
 import { config } from './common/config'
 import { pool } from './common/database'
 import { describeFuseki } from './modules/fuseki'
+import { purgeStaleSpools } from './modules/listings/local-zip'
 import { drainValidations, releaseStaleChecks } from './modules/listings/validation'
 
 /** A check older than this cannot still be running: its process died. */
@@ -14,6 +15,7 @@ const DRAIN_TIMEOUT_MS = 25 * 1000
 
 console.log(describeFuseki())
 
+await purgeStaleSpools()
 const released = await releaseStaleChecks(STALE_CHECK_MS)
 if (released) console.warn(`[listings] released ${released} stale check(s) back to 'uploaded'`)
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { extractFromByteArray, read } from './archive'
+import { fileEntry, readText, withArchive } from './archive'
 import { validateDomainMetadataJson, validateManifestJson } from './resources'
 import { validateShacl } from './shacl'
 
@@ -11,9 +11,8 @@ const FIXTURES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fi
 /** manifest_reference.json and metadata/scenario_instance.json of the real example asset. */
 const fromExampleAsset = async (entry: string) => {
   const zip = new Uint8Array(readFileSync(path.join(FIXTURES_DIR, 'example_asset.zip')))
-  const file = await extractFromByteArray(zip, entry)
-  if (!file) throw new Error(`${entry} missing from example_asset.zip`)
-  return JSON.parse(await read(file)) as Record<string, any>
+  const text = await withArchive(zip, async archive => readText(fileEntry(archive, entry)))
+  return JSON.parse(text) as Record<string, any>
 }
 const manifest = () => fromExampleAsset('manifest_reference.json')
 const metadata = () => fromExampleAsset('metadata/scenario_instance.json')

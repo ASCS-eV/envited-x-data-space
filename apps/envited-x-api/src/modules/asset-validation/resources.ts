@@ -1,14 +1,14 @@
-import { extractFromByteArray, read } from './archive'
+import { Archive, fileEntry, readText } from './archive'
 import { MANIFEST_FILE, README_FILE } from './constants'
 import { GENERIC_SCHEMAS, SCHEMA } from './schemas'
 import { validateDocument } from './shacl'
 import { Manifest, ShaclResult } from './types'
 import { getDomainMetadataPath, getDomainMetadataSchemaKeys, sha256Hex } from './utils'
 
-const readFileFromZip = async (assetArchive: Uint8Array, path: string): Promise<string> => {
-  const entry = await extractFromByteArray(assetArchive, path)
+const readFileFromZip = async (archive: Archive, path: string): Promise<string> => {
+  const entry = fileEntry(archive, path)
   if (!entry) throw new Error(`${path} not found in asset archive`)
-  return read(entry)
+  return readText(entry)
 }
 
 const contextOf = (raw: string): Record<string, unknown> => {
@@ -40,7 +40,7 @@ export const validateDomainMetadataJson = (raw: string) => {
   )
 }
 
-export const extractManifest = async (assetArchive: Uint8Array) => {
+export const extractManifest = async (assetArchive: Archive) => {
   const raw = await readFileFromZip(assetArchive, MANIFEST_FILE)
   const manifest = JSON.parse(raw) as Manifest
   const { conforms, results } = await validateManifestJson(raw)
@@ -48,7 +48,7 @@ export const extractManifest = async (assetArchive: Uint8Array) => {
   return { conforms, report: results, data: manifest, sha256: sha256Hex(raw) }
 }
 
-export const extractDomainMetadata = async (assetArchive: Uint8Array, manifest: Manifest) => {
+export const extractDomainMetadata = async (assetArchive: Archive, manifest: Manifest) => {
   const domainMetadataPath = getDomainMetadataPath(manifest)
   const raw = await readFileFromZip(assetArchive, domainMetadataPath)
   const domainMetadata = JSON.parse(raw) as Record<string, unknown>
@@ -62,10 +62,6 @@ export const extractDomainMetadata = async (assetArchive: Uint8Array, manifest: 
   }
 }
 
-export const extractReadme = async (assetArchive: Uint8Array) => {
-  try {
-    return await readFileFromZip(assetArchive, README_FILE)
-  } catch {
-    return null
-  }
-}
+/** null when absent; an over-limit or unreadable README throws (surfaced as the rejection reason). */
+export const extractReadme = async (assetArchive: Archive) =>
+  fileEntry(assetArchive, README_FILE) ? readFileFromZip(assetArchive, README_FILE) : null

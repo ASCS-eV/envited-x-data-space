@@ -35,7 +35,7 @@ import {
   ListingPageSchema,
   PublicListingDetailSchema,
 } from '../../modules/listings/schemas'
-import { claimValidation, finishValidation } from '../../modules/listings/validation'
+import { claimValidation, finishValidation, trackValidation } from '../../modules/listings/validation'
 import { config } from '../config'
 import { db } from '../database'
 import { type SessionEnv, requireAdmin, requireFreshAuth, requireSession } from '../middleware/session'
@@ -179,7 +179,7 @@ const extractPublicArtifacts = async (listingId: string, zip: Buffer, manifest: 
   }
 }
 
-/** Async quality check; fire-and-forget from upload/recheck handlers. */
+/** Async quality check, started from upload/recheck handlers; tracked so shutdown can drain it. */
 const runValidation = async (listingId: string, runId: string, loadZip: () => Promise<Buffer>) => {
   const update = (outcome: Parameters<typeof finishValidation>[2]) => finishValidation(listingId, runId, outcome)
   try {
@@ -238,7 +238,7 @@ listingsRoutes.post(
       .returning()
 
     const runId = await claimValidation(id)
-    if (runId) void runValidation(id, runId, async () => zip)
+    if (runId) trackValidation(runValidation(id, runId, async () => zip))
 
     return c.json({ id: row.id, status: row.status }, 201)
   },
@@ -251,12 +251,14 @@ listingsRoutes.post('/:id/recheck', requireSession, requireAdmin, async c => {
 
   const runId = await claimValidation(row.id)
   if (!runId) return c.json(invalidState('recheck', 'changed concurrently'), 409)
-  void runValidation(row.id, runId, async () => {
-    const { stream: body } = await getObjectStream(row.assetObjectKey)
-    const chunks: Buffer[] = []
-    for await (const chunk of body) chunks.push(Buffer.from(chunk))
-    return Buffer.concat(chunks)
-  })
+  trackValidation(
+    runValidation(row.id, runId, async () => {
+      const { stream: body } = await getObjectStream(row.assetObjectKey)
+      const chunks: Buffer[] = []
+      for await (const chunk of body) chunks.push(Buffer.from(chunk))
+      return Buffer.concat(chunks)
+    }),
+  )
 
   return c.json({ id: row.id, status: 'checking' }, 202)
 })

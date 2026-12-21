@@ -39,6 +39,8 @@ services:
 
   api:
     <<: *api
+    # main.ts drains running validations for up to 25s on SIGTERM
+    stop_grace_period: 30s
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -14,17 +14,17 @@ let privateJwk: JWK | null = null
 let publicJwk: JWK | null = null
 
 const loadSigningKey = async (): Promise<{ privateKey: JWK; publicKey: JWK }> => {
-  const raw = process.env.JWT_SIGNING_KEY
-  if (raw) {
-    const parsed = JSON.parse(raw) as JWK
-    const { d: _d, ...pub } = parsed
-    return { privateKey: parsed, publicKey: pub as JWK }
+  // config refuses a missing or malformed key in production
+  const configured = config.oidc.signingKey
+  if (configured) {
+    const { d: _d, ...pub } = configured
+    return { privateKey: configured as JWK, publicKey: pub as JWK }
   }
   const { publicKey: pub, privateKey: priv } = await generateKeyPair('ES256', { extractable: true })
   const pubJwk = await exportJWK(pub)
   const privJwk = await exportJWK(priv)
   // eslint-disable-next-line no-console
-  console.warn('[auth] JWT_SIGNING_KEY not set — generated ephemeral key (sessions will not survive restart)')
+  console.warn('[auth] JWT_SIGNING_KEY not set — generated ephemeral key (development only)')
   return { privateKey: privJwk, publicKey: pubJwk }
 }
 

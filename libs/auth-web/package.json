@@ -15,11 +15,30 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "!**/*.tsbuildinfo"],
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
   "dependencies": {
     "@tanstack/react-query": "^5.99.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"
+  },
+  "nx": {
+    "targets": {
+      "typecheck": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "default",
+          "^production"
+        ],
+        "options": {
+          "cwd": "libs/auth-web",
+          "command": "tsc --noEmit -p tsconfig.lib.json"
+        }
+      }
+    }
   }
 }

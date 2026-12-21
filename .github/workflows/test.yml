@@ -25,8 +25,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - name: Lint + unit tests
-        run: npx nx run-many -t lint test
+      - name: Lint + typecheck + unit tests
+        run: npx nx run-many -t lint typecheck test
 
   integration:
     runs-on: ubuntu-latest

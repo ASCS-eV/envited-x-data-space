@@ -6,8 +6,8 @@
 import { Readable } from 'node:stream'
 
 import { Archive, ZIP_LIMITS, fileEntry, pipeEntry, withArchive } from './archive'
-import type { AssetValidationResult } from './types'
 import { extractDomainMetadata, extractManifest, extractReadme } from './resources'
+import type { AssetValidationResult } from './types'
 import { checkIfAllResourcesInManifestExist, validateAsset } from './validation'
 
 export type { AssetValidationData, AssetValidationResult, Manifest } from './types'
@@ -53,7 +53,11 @@ export const streamArtifact = async (
   if (!entry) throw new Error(`${path} not found in asset archive`)
   const pipe = new TransformStream<Uint8Array, Uint8Array>()
   await Promise.all([
-    pipeEntry(entry, pipe.writable, ZIP_LIMITS.maxArtifactBytes),
+    pipeEntry(entry, pipe.writable, ZIP_LIMITS.maxArtifactBytes).catch(async (error: unknown) => {
+      // a pre-check failure never touched the pipe: abort it so `upload` does not wait forever
+      await pipe.writable.abort(error).catch(() => undefined)
+      throw error
+    }),
     upload(Readable.fromWeb(pipe.readable as import('node:stream/web').ReadableStream<Uint8Array>)),
   ])
 }

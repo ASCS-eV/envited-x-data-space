@@ -1,8 +1,7 @@
+import { BlobWriter, TextReader, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-
-import { BlobWriter, TextReader, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 
 import { ZIP_LIMITS, fileEntry, openArchive, readText, withArchive } from './archive'
 import { ERRORS } from './constants'
@@ -104,6 +103,22 @@ describe('modules/asset-validation (e2e on fixtures)', () => {
         entry.uncompressedSize = 10 // a lying header
         await expect(readText(entry, 1000)).rejects.toThrow(/exceeds 1000 bytes/)
       })
+    })
+
+    it('should fail, not hang, when an artifact is over its cap', async () => {
+      const original = ZIP_LIMITS.maxArtifactBytes
+      ZIP_LIMITS.maxArtifactBytes = 10
+      try {
+        const zip = await zipOf({ 'big.bin': new Uint8Array(100) })
+        const upload = async (body: AsyncIterable<unknown>) => {
+          for await (const _ of body) void _
+        }
+        await expect(withArchive(zip, archive => streamArtifact(archive, 'big.bin', upload))).rejects.toThrow(
+          /exceeds 10 bytes/,
+        )
+      } finally {
+        ZIP_LIMITS.maxArtifactBytes = original
+      }
     })
 
     it('should stream a public artifact', async () => {

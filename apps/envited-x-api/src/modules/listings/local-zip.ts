@@ -21,10 +21,7 @@ export type LocalZip = {
 }
 
 export class UploadError extends Error {
-  constructor(
-    readonly code: 'too_large' | 'invalid_body',
-    message: string,
-  ) {
+  constructor(readonly code: 'too_large' | 'invalid_body', message: string) {
     super(message)
   }
 }
@@ -70,36 +67,53 @@ const spool = async (source: Readable, maxBytes: number): Promise<LocalZip> => {
 /** Spools any byte stream (e.g. an S3 object for recheck). */
 export const spoolStream = (source: Readable, maxBytes = Number.MAX_SAFE_INTEGER) => spool(source, maxBytes)
 
-/** Streams the multipart field `file` of `request` to disk; other fields are ignored. */
-export const receiveZipUpload = (request: Request, maxBytes: number): Promise<LocalZip> =>
-  new Promise((resolve, reject) => {
-    const contentType = request.headers.get('content-type') ?? ''
-    if (!request.body || !contentType.startsWith('multipart/form-data')) {
-      return reject(new UploadError('invalid_body', 'Multipart field "file" (asset zip) required'))
+/** Room for multipart boundaries and part headers on top of the file itself. */
+const MULTIPART_SLACK = 64 * 1024
+
+const interrupted = () => new UploadError('invalid_body', 'Malformed or interrupted multipart body')
+
+/**
+ * Streams the multipart field `file` of `request` to disk; other fields are ignored. Never buffers the
+ * body: a declared Content-Length over the cap is refused up front, a chunked body is cut off by the
+ * spool's byte meter. Any failure (abort, truncation, oversize) removes the partial spool.
+ */
+export const receiveZipUpload = async (request: Request, maxBytes: number): Promise<LocalZip> => {
+  const contentType = request.headers.get('content-type') ?? ''
+  if (!request.body || !contentType.startsWith('multipart/form-data')) {
+    throw new UploadError('invalid_body', 'Multipart field "file" (asset zip) required')
+  }
+  const declared = Number(request.headers.get('content-length') ?? NaN)
+  if (declared > maxBytes + MULTIPART_SLACK) throw new UploadError('too_large', 'Upload exceeds size limit')
+
+  let parser: busboy.Busboy
+  try {
+    parser = busboy({ headers: { 'content-type': contentType }, limits: { files: 1 } })
+  } catch {
+    throw interrupted()
+  }
+
+  let pending: Promise<LocalZip> | undefined
+  parser.on('file', (field, stream) => {
+    if (field !== 'file' || pending) {
+      stream.resume()
+      return
     }
-    let parser: busboy.Busboy
-    try {
-      parser = busboy({ headers: { 'content-type': contentType }, limits: { files: 1, fileSize: maxBytes + 1 } })
-    } catch {
-      return reject(new UploadError('invalid_body', 'Malformed multipart body'))
-    }
-    let pending: Promise<LocalZip> | undefined
-    parser.on('file', (field, stream) => {
-      if (field !== 'file' || pending) {
-        stream.resume()
-        return
-      }
-      pending = spool(stream, maxBytes)
-      // surface spool errors even if 'close' never comes
-      pending.catch(reject)
-    })
-    parser.on('error', () => {
-      void pending?.then(zip => zip.dispose(), () => undefined)
-      reject(new UploadError('invalid_body', 'Malformed multipart body'))
-    })
-    parser.on('close', () => {
-      if (!pending) return reject(new UploadError('invalid_body', 'Multipart field "file" (asset zip) required'))
-      pending.then(resolve, reject)
-    })
-    Readable.fromWeb(request.body as NodeReadableStream<Uint8Array>).pipe(parser)
+    pending = spool(stream, maxBytes)
+    // a failed spool (e.g. too large) stops reading the request instead of draining it
+    pending.catch(error => parser.destroy(error))
   })
+
+  try {
+    await pipeline(Readable.fromWeb(request.body as NodeReadableStream<Uint8Array>), parser)
+  } catch (error) {
+    const spoolError = await pending?.then(
+      zip => zip.dispose().then(() => undefined),
+      (failure: unknown) => failure,
+    )
+    if (spoolError instanceof UploadError) throw spoolError
+    if (error instanceof UploadError) throw error
+    throw interrupted()
+  }
+  if (!pending) throw new UploadError('invalid_body', 'Multipart field "file" (asset zip) required')
+  return pending
+}

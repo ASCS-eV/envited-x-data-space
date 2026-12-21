@@ -7,8 +7,8 @@ import { BlobReader, Entry, ZipReader } from '@zip.js/zip.js'
  */
 export const ZIP_LIMITS = {
   maxEntries: 10_000,
-  /** README, manifest, domain metadata. */
-  maxTextBytes: 16 * 1024 * 1024,
+  /** README, manifest, domain metadata (each ~5-20 KB in practice; all of it goes through JSON-LD + SHACL). */
+  maxTextBytes: 2 * 1024 * 1024,
   /** A manifest-declared public artifact copied to its own object (streamed, not buffered). */
   maxArtifactBytes: 256 * 1024 * 1024,
 }

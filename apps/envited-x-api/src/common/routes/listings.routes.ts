@@ -1,7 +1,6 @@
 import { type Listing, type ListingStatus, listing, organization } from '@envited-x-data-space/db'
 import { OpenAPIHono, createRoute, z as zo } from '@hono/zod-openapi'
 import { type SQL, and, desc, eq, gte, inArray, sql } from 'drizzle-orm'
-import { bodyLimit } from 'hono/body-limit'
 import { stream } from 'hono/streaming'
 import { randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -31,6 +30,7 @@ import {
   toPublicListing,
   toPublicListingDetail,
 } from '../../modules/listings'
+import { type LocalZip, UploadError, receiveZipUpload, spoolStream } from '../../modules/listings/local-zip'
 import {
   ErrorSchema,
   ListingIdParamSchema,
@@ -38,7 +38,6 @@ import {
   ListingPageSchema,
   PublicListingDetailSchema,
 } from '../../modules/listings/schemas'
-import { type LocalZip, UploadError, receiveZipUpload, spoolStream } from '../../modules/listings/local-zip'
 import { claimValidation, finishValidation, trackValidation } from '../../modules/listings/validation'
 import { config } from '../config'
 import { db } from '../database'
@@ -222,10 +221,7 @@ listingsRoutes.post(
   '/',
   requireSession,
   requireAdmin,
-  bodyLimit({
-    maxSize: config.maxUploadBytes,
-    onError: c => c.json({ message: 'Upload exceeds size limit', code: 'too_large' }, 413),
-  }),
+  // no bodyLimit(): for chunked bodies it buffers everything in memory; receiveZipUpload enforces the cap
   async c => {
     const session = c.get('session')
     // streamed to a temp file: the archive is never held in memory

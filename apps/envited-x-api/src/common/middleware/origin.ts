@@ -21,7 +21,7 @@ export const isForeignRequest = (
 
 export const ownOriginOnly = (frontendUrl: string) => {
   const ownOrigin = new URL(frontendUrl).origin
-  return createMiddleware(async (c, next) => {
+  return createMiddleware(async (c, next): Promise<Response | void> => {
     const foreign = isForeignRequest(
       c.req.method,
       { origin: c.req.header('origin'), secFetchSite: c.req.header('sec-fetch-site') },

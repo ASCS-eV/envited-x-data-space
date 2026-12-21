@@ -35,3 +35,6 @@ export const SCHEMA: Record<string, string> = {
 
 /** @context prefixes without validatable shapes. */
 export const IGNORED_SCHEMAS = ['openlabel', 'rdf', 'sh', 'skos', 'xsd']
+
+/** Cross-cutting vocabularies: they may validate nested nodes but cannot type a domain-metadata root. */
+export const GENERIC_SCHEMAS = ['envited-x', 'general', 'gx', 'manifest']

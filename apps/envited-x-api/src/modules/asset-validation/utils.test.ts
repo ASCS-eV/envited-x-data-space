@@ -134,7 +134,7 @@ describe('modules/asset-validation/utils', () => {
     })
   })
 
-  describe('getDomainMetadataSchemas', () => {
+  describe('getDomainMetadataSchemaKeys', () => {
     it('should pick known shapes and ignore non-validatable prefixes', () => {
       const context = {
         'hdmap': 'https://example.com/hdmap/',
@@ -143,10 +143,7 @@ describe('modules/asset-validation/utils', () => {
         'unknown-prefix': 'https://example.com/unknown/',
       }
 
-      const result = SUT.getDomainMetadataSchemas(context)
-
-      expect(result).toHaveLength(2)
-      result.forEach(schema => expect(typeof schema).toBe('string'))
+      expect(SUT.getDomainMetadataSchemaKeys(context)).toEqual(['hdmap', 'general'])
     })
   })
 

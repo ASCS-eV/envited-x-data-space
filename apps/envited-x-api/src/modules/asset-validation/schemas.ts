@@ -36,7 +36,6 @@ export const SCHEMA: Record<string, string> = {
 /** @context prefixes without validatable shapes. */
 export const IGNORED_SCHEMAS = ['openlabel', 'rdf', 'sh', 'skos', 'xsd']
 
-
 /**
  * The class that must type a domain-metadata root, per domain vocabulary. Deriving it from every
  * sh:targetClass would let a leaf class with only optional properties (e.g. scenario:Quantity) stand in

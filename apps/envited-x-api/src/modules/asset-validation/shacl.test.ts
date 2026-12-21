@@ -61,7 +61,9 @@ describe('asset metadata validation refuses vacuous passes', () => {
 
   it('rejects an empty domain root', async () => {
     const { '@context': context } = await metadata()
-    expect(await conforms(validateDomainMetadataJson, { '@context': context, '@id': 'urn:x', '@type': 'scenario:Scenario' })).toBe(false)
+    expect(
+      await conforms(validateDomainMetadataJson, { '@context': context, '@id': 'urn:x', '@type': 'scenario:Scenario' }),
+    ).toBe(false)
   })
 
   it('names a root class every domain vocabulary actually targets', () => {

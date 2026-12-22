@@ -71,6 +71,18 @@
         "options": {
           "buildTarget": "envited-x-web:build"
         }
+      },
+      "typecheck": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "default",
+          "^production"
+        ],
+        "options": {
+          "cwd": "apps/envited-x-web",
+          "command": "node scripts/generate-route-tree.mjs && tsc --noEmit -p tsconfig.app.json"
+        }
       }
     }
   }

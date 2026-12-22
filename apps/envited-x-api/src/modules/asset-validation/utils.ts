@@ -3,23 +3,18 @@ import {
   append,
   concat,
   find,
-  flip,
   is,
   isNil,
   join,
-  keys,
   map,
-  omit,
   path,
   pathEq,
   pathOr,
-  pickAll,
   pipe,
   reduce,
   reject,
   replace,
   startsWith,
-  values,
 } from 'ramda'
 
 import {
@@ -108,13 +103,9 @@ export const getAllManifestLinksAndFormatPaths = (manifest: Manifest) =>
     map(({ path }: { path: string }) => path),
   )(manifest)
 
-export const getDomainMetadataSchemas: (context: Record<string, unknown>) => string[] = pipe(
-  omit(IGNORED_SCHEMAS),
-  keys as (context: Record<string, unknown>) => string[],
-  flip(pickAll)(SCHEMA) as (contextKeys: string[]) => Record<string, string | undefined>,
-  values,
-  reject(isNil),
-) as (context: Record<string, unknown>) => string[]
+/** @context prefix names that have SHACL shapes. Selects which shapes run, never whether any must. */
+export const getDomainMetadataSchemaKeys = (context: Record<string, unknown>): string[] =>
+  Object.keys(context).filter(key => !IGNORED_SCHEMAS.includes(key) && key in SCHEMA)
 
 export const formatFilesErrorMessage = (errors: { error: string }[]) =>
   pipe(

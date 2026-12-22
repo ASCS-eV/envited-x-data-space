@@ -39,6 +39,8 @@ services:
 
   api:
     <<: *api
+    # main.ts drains running validations for up to 25s on SIGTERM
+    stop_grace_period: 30s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -57,6 +59,7 @@ services:
       retries: 6
       start_period: 10s
     restart: unless-stopped
+    # asset zips spool to the container's /tmp, not RAM: allow disk for MAX_UPLOAD_BYTES per concurrent upload/recheck
     mem_limit: ${API_MEM_LIMIT:-512m}
 
   # one-shot: applies drizzle migrations, then exits (api waits for it)

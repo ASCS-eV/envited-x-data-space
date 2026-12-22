@@ -9,7 +9,7 @@ const toMessages = (results: ShaclResult[] = []) =>
   results.map(({ message, path, focusNode }) => [message, path, focusNode].filter(Boolean).join(' | '))
 
 export const validateAsset =
-  ({
+  <A>({
     extractManifest,
     extractDomainMetadata,
     checkIfAllResourcesInManifestExist,
@@ -17,20 +17,20 @@ export const validateAsset =
     extractReadme,
   }: {
     extractManifest: (
-      assetArchive: Uint8Array,
+      assetArchive: A,
     ) => Promise<{ conforms: boolean; data: Manifest; report?: ShaclResult[]; sha256?: string }>
     extractDomainMetadata: (
-      assetArchive: Uint8Array,
+      assetArchive: A,
       manifest: Manifest,
     ) => Promise<{ conforms: boolean; data: Record<string, unknown>; report?: ShaclResult[]; sha256?: string }>
-    extractReadme: (assetArchive: Uint8Array) => Promise<string | null>
+    extractReadme: (assetArchive: A) => Promise<string | null>
     checkIfAllResourcesInManifestExist: (
-      assetArchive: Uint8Array,
+      assetArchive: A,
       manifest: Manifest,
     ) => Promise<{ errors: { error: string }[]; amount: number }>
-    countAmountOfFilesInZip: (assetArchive: Uint8Array) => Promise<number | undefined>
+    countAmountOfFilesInZip: (assetArchive: A) => Promise<number | undefined>
   }) =>
-  async (uploadedAsset: Uint8Array): Promise<AssetValidationResult> => {
+  async (uploadedAsset: A): Promise<AssetValidationResult> => {
     try {
       const readme = await extractReadme(uploadedAsset)
       if (isNil(readme)) {
@@ -95,14 +95,14 @@ export const validateAsset =
   }
 
 export const checkIfAllResourcesInManifestExist =
-  ({
+  <A>({
     extract,
     read,
   }: {
-    extract: (archive: Uint8Array, fileName: string) => Promise<Entry | undefined>
-    read: (entry: Entry | undefined) => Promise<string>
+    extract: (archive: A, fileName: string) => Promise<Entry | undefined>
+    read: (entry: Entry | undefined) => Promise<unknown>
   }) =>
-  async (archive: Uint8Array, manifest: Manifest) => {
+  async (archive: A, manifest: Manifest) => {
     const links = getAllManifestLinksAndFormatPaths(manifest)
     const wrappedPromises = links.map((fileName: string) =>
       extract(archive, fileName)

@@ -1,13 +1,7 @@
 import jsonld from 'jsonld'
 import { Parser, Writer } from 'n3'
 
-/**
- * Metadata embeds uploaded (untrusted) JSON-LD → never dereference remote
- * @context URLs (SSRF). Inline prefix maps, as the asset schemas use, work.
- */
-const noRemoteDocumentLoader = async (url: string): Promise<never> => {
-  throw new Error(`remote JSON-LD context not allowed: ${url}`)
-}
+import { noRemoteDocumentLoader } from '../../common/jsonld'
 
 /**
  * Convert a JSON-LD document into Turtle for ingestion into Fuseki.

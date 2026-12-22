@@ -1,16 +1,18 @@
 import { type Listing, type ListingStatus, listing, organization } from '@envited-x-data-space/db'
 import { OpenAPIHono, createRoute, z as zo } from '@hono/zod-openapi'
 import { type SQL, and, desc, eq, gte, inArray, sql } from 'drizzle-orm'
-import { bodyLimit } from 'hono/body-limit'
 import { stream } from 'hono/streaming'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { z } from 'zod'
 
 import {
+  type Archive,
   type Manifest,
   getPublicArtifacts,
-  readArtifactFromZip,
-  validateAssetZip,
+  streamArtifact,
+  validateArchive,
+  withArchive,
 } from '../../modules/asset-validation'
 import { reconcileListingGraph } from '../../modules/fuseki'
 import { buildListingMetadata } from '../../modules/listing-metadata'
@@ -28,6 +30,7 @@ import {
   toPublicListing,
   toPublicListingDetail,
 } from '../../modules/listings'
+import { type LocalZip, UploadError, receiveZipUpload, spoolStream } from '../../modules/listings/local-zip'
 import {
   ErrorSchema,
   ListingIdParamSchema,
@@ -35,11 +38,11 @@ import {
   ListingPageSchema,
   PublicListingDetailSchema,
 } from '../../modules/listings/schemas'
-import { claimValidation, finishValidation } from '../../modules/listings/validation'
+import { claimValidation, finishValidation, trackValidation } from '../../modules/listings/validation'
 import { config } from '../config'
 import { db } from '../database'
 import { type SessionEnv, requireAdmin, requireFreshAuth, requireSession } from '../middleware/session'
-import { getObjectStream, putObject } from '../storage'
+import { deleteObject, getObjectStream, putObject } from '../storage'
 
 export const listingsRoutes = new OpenAPIHono<SessionEnv>({
   defaultHook: (result, c) => {
@@ -162,12 +165,13 @@ listingsRoutes.openapi(detailRoute, async c => {
  * objects, so the public artifact route can stream them without touching the
  * (potentially huge) zip. Best-effort: a failed copy only 404s that artifact.
  */
-const extractPublicArtifacts = async (listingId: string, zip: Buffer, manifest: Manifest) => {
+const extractPublicArtifacts = async (listingId: string, archive: Archive, manifest: Manifest) => {
   for (const artifact of getPublicArtifacts(manifest)) {
     if (!isSafeArtifactPath(artifact.path)) continue
     try {
-      const data = await readArtifactFromZip(zip, artifact.path)
-      await putObject(publicArtifactKey(listingId, artifact.path), data, artifact.mimeType)
+      await streamArtifact(archive, artifact.path, body =>
+        putObject(publicArtifactKey(listingId, artifact.path), body, artifact.mimeType),
+      )
     } catch (error) {
       // eslint-disable-next-line no-console
       console.warn(
@@ -179,18 +183,26 @@ const extractPublicArtifacts = async (listingId: string, zip: Buffer, manifest: 
   }
 }
 
-/** Async quality check; fire-and-forget from upload/recheck handlers. */
-const runValidation = async (listingId: string, runId: string, loadZip: () => Promise<Buffer>) => {
+/** Async quality check, started from upload/recheck handlers; tracked so shutdown can drain it. */
+const runValidation = async (listingId: string, runId: string, loadZip: () => Promise<LocalZip>) => {
   const update = (outcome: Parameters<typeof finishValidation>[2]) => finishValidation(listingId, runId, outcome)
+  let zip: LocalZip | undefined
   try {
-    const zip = await loadZip()
-    const result = await validateAssetZip(zip)
-    if (result.isValid) {
+    zip = await loadZip()
+    const blob = await zip.blob()
+    const result = await withArchive(blob, async archive => {
+      const outcome = await validateArchive(archive)
       // artifacts first: once 'validated' the listing can be published and its artifacts linked
-      if (result.data) await extractPublicArtifacts(listingId, zip, result.data.manifest)
+      if (outcome.isValid && outcome.data) await extractPublicArtifacts(listingId, archive, outcome.data.manifest)
+      return outcome
+    }).catch(error => ({ isValid: false as const, error: error instanceof Error ? error.message : String(error) }))
+    if (result.isValid) {
       await update({ status: 'validated', extractedMetadata: result.data, validationResult: null })
     } else {
-      await update({ status: 'rejected', validationResult: { error: result.error, errors: result.errors ?? [] } })
+      await update({
+        status: 'rejected',
+        validationResult: { error: result.error, errors: ('errors' in result && result.errors) || [] },
+      })
     }
   } catch (error) {
     await update({
@@ -200,6 +212,8 @@ const runValidation = async (listingId: string, runId: string, loadZip: () => Pr
         errors: [error instanceof Error ? error.message : String(error)],
       },
     }).catch(() => undefined)
+  } finally {
+    await zip?.dispose()
   }
 }
 
@@ -207,40 +221,51 @@ listingsRoutes.post(
   '/',
   requireSession,
   requireAdmin,
-  bodyLimit({
-    maxSize: config.maxUploadBytes,
-    onError: c => c.json({ message: 'Upload exceeds size limit', code: 'too_large' }, 413),
-  }),
+  // no bodyLimit(): for chunked bodies it buffers everything in memory; receiveZipUpload enforces the cap
   async c => {
     const session = c.get('session')
-    const body = await c.req.parseBody()
-    const file = body['file']
-    if (!(file instanceof File)) {
-      return c.json({ message: 'Multipart field "file" (asset zip) required', code: 'invalid_body' }, 400)
+    // streamed to a temp file: the archive is never held in memory
+    let zip: LocalZip
+    try {
+      zip = await receiveZipUpload(c.req.raw, config.maxUploadBytes)
+    } catch (error) {
+      if (error instanceof UploadError) {
+        return c.json({ message: error.message, code: error.code }, error.code === 'too_large' ? 413 : 400)
+      }
+      throw error
     }
 
-    const zip = Buffer.from(await file.arrayBuffer())
     const id = randomUUID()
     const key = `assets/${id}.zip`
-    const sha256 = createHash('sha256').update(zip).digest('hex')
+    let handedOff = false
+    try {
+      await putObject(key, createReadStream(zip.path), 'application/zip')
+      const [row] = await db
+        .insert(listing)
+        .values({
+          id,
+          sellerOrgId: session.orgId,
+          assetObjectKey: key,
+          assetSha256: zip.sha256,
+          assetSizeBytes: zip.size,
+          status: 'uploaded',
+        })
+        .returning()
+        .catch(async error => {
+          await deleteObject(key).catch(() => undefined)
+          throw error
+        })
 
-    await putObject(key, zip, 'application/zip')
-    const [row] = await db
-      .insert(listing)
-      .values({
-        id,
-        sellerOrgId: session.orgId,
-        assetObjectKey: key,
-        assetSha256: sha256,
-        assetSizeBytes: zip.byteLength,
-        status: 'uploaded',
-      })
-      .returning()
-
-    const runId = await claimValidation(id)
-    if (runId) void runValidation(id, runId, async () => zip)
-
-    return c.json({ id: row.id, status: row.status }, 201)
+      const runId = await claimValidation(id)
+      if (runId) {
+        const local = zip
+        trackValidation(runValidation(id, runId, async () => local))
+        handedOff = true
+      }
+      return c.json({ id: row.id, status: row.status }, 201)
+    } finally {
+      if (!handedOff) await zip.dispose()
+    }
   },
 )
 
@@ -251,12 +276,9 @@ listingsRoutes.post('/:id/recheck', requireSession, requireAdmin, async c => {
 
   const runId = await claimValidation(row.id)
   if (!runId) return c.json(invalidState('recheck', 'changed concurrently'), 409)
-  void runValidation(row.id, runId, async () => {
-    const { stream: body } = await getObjectStream(row.assetObjectKey)
-    const chunks: Buffer[] = []
-    for await (const chunk of body) chunks.push(Buffer.from(chunk))
-    return Buffer.concat(chunks)
-  })
+  trackValidation(
+    runValidation(row.id, runId, async () => spoolStream((await getObjectStream(row.assetObjectKey)).stream)),
+  )
 
   return c.json({ id: row.id, status: 'checking' }, 202)
 })

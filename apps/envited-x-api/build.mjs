@@ -4,6 +4,7 @@
  * Production bundle → dist/ (self-contained, runs with plain `node`, no node_modules):
  *   main.mjs      API server
  *   migrate.mjs   drizzle migration runner (one-shot)
+ *   resync.mjs    rebuild Fuseki from Postgres (one-shot repair: `node dist/resync.mjs`)
  *   schemas/      SHACL shapes (read at runtime relative to the bundle)
  *   drizzle/      SQL migrations
  */
@@ -14,7 +15,11 @@ const outdir = 'dist'
 rmSync(outdir, { recursive: true, force: true })
 
 await build({
-  entryPoints: { main: 'src/main.ts', migrate: 'src/common/database/migrate.ts' },
+  entryPoints: {
+    main: 'src/main.ts',
+    migrate: 'src/common/database/migrate.ts',
+    resync: 'src/modules/fuseki/resync.ts',
+  },
   outdir,
   outExtension: { '.js': '.mjs' },
   bundle: true,

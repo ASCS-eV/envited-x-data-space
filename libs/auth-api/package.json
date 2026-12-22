@@ -34,6 +34,18 @@
         "options": {
           "jestConfig": "libs/auth-api/jest.config.ts"
         }
+      },
+      "typecheck": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "default",
+          "^production"
+        ],
+        "options": {
+          "cwd": "libs/auth-api",
+          "command": "tsc --noEmit -p tsconfig.lib.json"
+        }
       }
     }
   }

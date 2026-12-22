@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Tailwind v4 auto-detection doesn't cross workspace roots — scan the design system too. */
+@source '../../../libs/design-system/src';
+
+@theme {
+  /* ENVITED-X periwinkle ramp (anchors: 500 #798bb3, 700 #5a6f9f from the brand). */
+  --color-brand-50: #f5f7fb;
+  --color-brand-100: #e7ebf4;
+  --color-brand-200: #d3dae9;
+  --color-brand-300: #aeb9d5;
+  --color-brand-400: #93a1c4;
+  --color-brand-500: #798bb3;
+  --color-brand-600: #697ca8;
+  --color-brand-700: #5a6f9f;
+  --color-brand-800: #48587e;
+  --color-brand-900: #3a4765;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-white text-slate-900 antialiased;
+}

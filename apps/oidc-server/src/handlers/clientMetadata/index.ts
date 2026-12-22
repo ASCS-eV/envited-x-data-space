@@ -1,1 +1,0 @@
-export { getClientMetadata } from './getClientMetadata'

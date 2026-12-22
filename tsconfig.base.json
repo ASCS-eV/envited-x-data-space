@@ -1,23 +1,26 @@
 {
-  "compileOnSave": false,
   "compilerOptions": {
-    "rootDir": ".",
-    "sourceMap": true,
-    "declaration": false,
-    "moduleResolution": "node",
-    "emitDecoratorMetadata": true,
-    "experimentalDecorators": true,
+    "composite": true,
+    "declarationMap": true,
+    "emitDeclarationOnly": true,
     "importHelpers": true,
-    "target": "ES2017",
+    "isolatedModules": true,
+    "lib": ["es2022"],
     "module": "esnext",
-    "lib": ["es2020", "dom"],
+    "moduleResolution": "bundler",
+    "noEmitOnError": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
     "skipLibCheck": true,
-    "skipDefaultLibCheck": true,
+    "strict": true,
+    "target": "es2022",
+    "customConditions": ["@envited-x-data-space/source"],
     "baseUrl": ".",
-    "allowJs": true,
+    "typeRoots": ["./node_modules/@types", "./types"],
     "paths": {
-      "@envited-x-data-space/design-system": ["apps/design-system/src/index.ts"]
+      "@/*": ["./*"]
     }
-  },
-  "exclude": ["node_modules", "tmp"]
+  }
 }

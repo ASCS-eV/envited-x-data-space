@@ -4,7 +4,7 @@
 # Each line is a file pattern followed by one or more owners.
 
 # root directory and default handling (ENVITED-X Data Space Maintainer). Subsequent definitions will overwrite a previous definition.
-/* @jdsika @jeroenbranje @royscheeren
+/* @flhps @royscheeren @jdsika
 
 # examples directory
 #/examples @user_1 @user_2

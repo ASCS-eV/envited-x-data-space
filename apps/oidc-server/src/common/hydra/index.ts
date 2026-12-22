@@ -1,1 +1,0 @@
-export { hydraAdmin } from './hydra'

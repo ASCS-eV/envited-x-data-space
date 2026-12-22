@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declarationMap": false,
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "outDir": "dist-spec",
+    "lib": ["es2022", "dom"],
+    "types": ["node", "jest"]
+  },
+  "include": ["src/**/*.ts", "jest.config.ts", "jest.integration.config.ts"]
+}

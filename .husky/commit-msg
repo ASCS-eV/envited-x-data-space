@@ -1,7 +1,12 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
-npx nx format:write && git add --all
+# Format only the files staged for this commit, then re-stage exactly those
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -n "$staged" ]; then
+    npx nx format:write --files="$(echo "$staged" | tr '\n' ',' | sed 's/,$//')"
+    echo "$staged" | xargs git add --
+fi
 
 if ! head -1 "$1" | grep -qE "^(feat|fix|chore|docs|test|style|refactor|perf|build|ci|revert)(\(.+?\))?: .{1,}$"; then
     echo "Aborting commit. Your commit message is invalid." >&2

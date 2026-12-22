@@ -1,0 +1,42 @@
+{
+  "name": "dev-infra",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "targets": {
+    "serve": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "commands": [
+          "docker compose -f docker/dev-compose.yml up -d",
+          "./docker/garage/bootstrap.sh",
+          "docker compose -f docker/dev-compose.yml up"
+        ],
+        "parallel": false,
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "up": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["docker compose -f docker/dev-compose.yml up -d", "./docker/garage/bootstrap.sh"],
+        "parallel": false,
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "down": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "docker compose -f docker/dev-compose.yml down",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "reset": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "docker compose -f docker/dev-compose.yml down -v",
+        "cwd": "{workspaceRoot}"
+      }
+    }
+  }
+}

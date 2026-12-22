@@ -1,1 +1,0 @@
-export { fetchTables } from './common'

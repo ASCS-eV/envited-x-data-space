@@ -1,0 +1,1 @@
+ALTER TABLE "listing" ADD COLUMN "validation_run_id" uuid;
